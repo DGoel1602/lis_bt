@@ -86,7 +86,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      claim_inquiry_send: {
+        Args: { p_request_id: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

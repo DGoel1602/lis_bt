@@ -13,7 +13,7 @@ import { useCart } from "./cartContext";
 import { useUser } from "./auth-context";
 import CartItem from "./cartItem";
 import { sendQuery } from "@/app/(data)/sendQuery";
-import { useState, useContext } from "react";
+import { useState, useContext, useRef } from "react";
 import { CurrencyContext } from "@/app/currencyContext";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
@@ -39,7 +39,7 @@ const formSchema = z.object({
 
 export default function CartSidebar() {
   const { cart, isCartOpen, setIsCartOpen } = useCart();
-  const { user, customData } = useUser();
+  const { user } = useUser();
   const [isSendingQuery, setIsSendingQuery] = useState(false);
   const [queryStatus, setQueryStatus] = useState<{
     message: string;
@@ -48,7 +48,8 @@ export default function CartSidebar() {
     message: "",
     type: null,
   });
-  const [currencyType, _, exchangeRate] = useContext(CurrencyContext);
+  const [currencyType] = useContext(CurrencyContext);
+  const inquiryAttempt = useRef<{ fingerprint: string; requestId: string } | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -76,23 +77,30 @@ export default function CartSidebar() {
     setIsSendingQuery(true);
     setQueryStatus({ message: "", type: null }); // Clear previous status
     try {
-      const customerName = customData?.fullName || user.email || "Customer";
-      const customerEmail = user.email || "";
       const query = "I would like to inquire about the items in my wishlist.";
+      const cartItems = cart.map((item) => ({
+        productId: item.product.id,
+        size: item.size,
+        quantity: item.quantity,
+      }));
+      const fingerprint = JSON.stringify([user.id, values.customerPhone, query, cartItems, currencyType]);
+      if (inquiryAttempt.current?.fingerprint !== fingerprint) {
+        inquiryAttempt.current = { fingerprint, requestId: crypto.randomUUID() };
+      }
 
-      const { success, error, orderId } = await sendQuery({
-        customerName,
-        customerEmail,
+      const { success, error, orderId, customerReceiptSent } = await sendQuery({
+        requestId: inquiryAttempt.current.requestId,
         customerPhone: values.customerPhone,
         query,
-        cartItems: cart,
+        cartItems,
         currencyCode: currencyType,
-        exchangeRate,
       });
 
       if (success) {
         setQueryStatus({
-          message: `Your query has been sent successfully! Your Inquiry ID is: ${orderId}`,
+          message: `Your inquiry has been sent to LIS Boutique. Reference: ${orderId}. ${customerReceiptSent
+            ? "A confirmation email has been sent to your account email."
+            : "Your email receipt could not be sent. You do not need to submit again; please keep this reference."}`,
           type: "success",
         });
         form.reset(); // Clear the form after successful submission
@@ -100,14 +108,14 @@ export default function CartSidebar() {
         // setTimeout(() => setIsCartOpen(false), 3000);
       } else {
         setQueryStatus({
-          message: `Failed to send query: ${error}`,
+          message: `${error || "Your inquiry could not be sent."}${orderId ? ` Inquiry reference: ${orderId}.` : ""}`,
           type: "error",
         });
       }
     } catch (err) {
       console.error("Error sending query:", err);
       setQueryStatus({
-        message: "An unexpected error occurred while sending your query.",
+        message: `We couldn't confirm your inquiry was sent. Please retry with the same details.${inquiryAttempt.current ? ` Inquiry reference: ${inquiryAttempt.current.requestId}.` : ""}`,
         type: "error",
       });
     } finally {
@@ -139,8 +147,8 @@ export default function CartSidebar() {
         </SheetHeader>
         {!user && (
           <p className="text-sm bg-yellow-100 text-gray-700 p-3 mx-4 rounded-md mb-4">
-            Your cart changes will not be saved and you will not be able to
-            order further unless you <Link className="text-blue font-thin underline" href="/login">log in</Link>.
+            <Link className="text-blue font-thin underline" href="/login">Log in</Link> to save
+            your wishlist to your account and send a query.
           </p>
         )}
         <div className="flex-1 overflow-y-auto px-4">
@@ -169,7 +177,7 @@ export default function CartSidebar() {
               {queryStatus.type === "success" ? (
                 <>
                   <p>
-                    {queryStatus.message}. Please check your email for details.
+                    {queryStatus.message}
                   </p>
                   <p className="mt-2">To move forward with your order, please contact us via:</p>
                   <div className="flex flex-col space-y-2 mt-2">
