@@ -42,7 +42,7 @@ export default function ProductDetailsClient({ product: initialProduct }: Produc
   const [price, setPrice] = useState(0);
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
   const [isMobile, setIsMobile] = useState<boolean | undefined>(undefined);
-  const [inStockStatus, setInStockStatus] = useState<boolean | null>(null);
+  const [inStockStatus, setInStockStatus] = useState(product.inStock);
   const [updateMessage, setUpdateMessage] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const MOBILE_BREAKPOINT = 768;
@@ -133,11 +133,13 @@ export default function ProductDetailsClient({ product: initialProduct }: Produc
           <div className="flex flex-wrap items-center gap-y-3 mb-4 lg:mb-6">
             <Currency price={price}></Currency>
             {inStockStatus ? (
-              <span className="text-green-500 ml-4 whitespace-nowrap">In Stock</span>
+              <span className="text-green-500 ml-4 whitespace-nowrap">
+                {product.dispatch === "Ready to be shipped!" ? "In Stock" : "Preorder"}
+              </span>
             ) : (
               <span className="text-red-500 ml-4 whitespace-nowrap">Out of Stock</span>
             )}
-            {user && customData?.admin && inStockStatus !== null && (
+            {user && customData?.admin && (
               <div className="flex shrink-0 items-center space-x-2 ml-4">
                 <Switch
                   id="inStock-switch"
