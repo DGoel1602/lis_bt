@@ -1,5 +1,6 @@
 "use client";
 
+import { sizes } from "@/lib/product-options";
 import { ProductImageSlider } from "@/app/components/productImageSlider";
 import { dataProductType } from "@/app/(data)/getProducts";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { useCart } from "@/app/components/cartContext";
 import { updateProduct } from "@/app/(data)/updateProduct";
 import { ShareButton } from "@/components/share-button";
+import Link from "next/link";
 
 interface ProductDetailsClientProps {
   product: dataProductType;
@@ -66,7 +68,7 @@ export default function ProductDetailsClient({ product: initialProduct }: Produc
   const formSchema = z.object({
     productId: z.string(),
     size: z.string().min(1, "Please select a size"),
-    quantity: z.coerce.number().min(1, "Quantity must be at least 1"),
+    quantity: z.coerce.number<number>().min(1, "Quantity must be at least 1"),
   });
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -123,15 +125,20 @@ export default function ProductDetailsClient({ product: initialProduct }: Produc
         </div>
         <div>
           <h1 className="text-3xl lg:text-4xl font-bold mb-4 lg:mb-6">{product.title}</h1>
-          <div className="flex items-center mb-4 lg:mb-6">
+          {user && customData.admin && (
+            <Button asChild variant="outline" className="mb-4">
+              <Link href={`/admin?edit=${product.id}`}>Edit Product</Link>
+            </Button>
+          )}
+          <div className="flex flex-wrap items-center gap-y-3 mb-4 lg:mb-6">
             <Currency price={price}></Currency>
             {inStockStatus ? (
-              <span className="text-green-500 ml-4">In Stock</span>
+              <span className="text-green-500 ml-4 whitespace-nowrap">In Stock</span>
             ) : (
-              <span className="text-red-500 ml-4">Out of Stock</span>
+              <span className="text-red-500 ml-4 whitespace-nowrap">Out of Stock</span>
             )}
             {user && customData?.admin && inStockStatus !== null && (
-              <div className="flex items-center space-x-2 ml-4">
+              <div className="flex shrink-0 items-center space-x-2 ml-4">
                 <Switch
                   id="inStock-switch"
                   checked={inStockStatus}
@@ -185,38 +192,7 @@ export default function ProductDetailsClient({ product: initialProduct }: Produc
                         }}
                         className="flex flex-wrap gap-2 justify-start lg:gap-3"
                       >
-                        {[
-                          "Unstitched",
-                          "Customized",
-                          "XS",
-                          "S",
-                          "M",
-                          "L",
-                          "XL",
-                          "XXL",
-                          "3XL",
-                          "4XL",
-                          "5XL",
-                          "6XL",
-                          "7XL",
-                          "8XL",
-                          "0-6 months",
-                          "6-12 months",
-                          "1-2 years",
-                          "2-3 years",
-                          "3-4 years",
-                          "4-5 years",
-                          "5-6 years",
-                          "6-7 years",
-                          "7-8 years",
-                          "8-9 years",
-                          "9-10 years",
-                          "10-11 years",
-                          "11-12 years",
-                          "12-13 years",
-                          "13-14 years",
-                          "14-15 years", "One Size"
-                        ].filter(size => product.sizes.includes(size)).map((size) => (
+                        {sizes.filter(size => product.sizes.includes(size)).map((size) => (
                           <ToggleGroupItem
                             key={size}
                             value={size}

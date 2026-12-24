@@ -1,52 +1,59 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { dataProductType } from "./getProducts";
 import { createClient } from "@/utils/supabase/server";
+import { productUpdateSchema } from "./product-schema";
 
 export async function updateProduct(
   product: Partial<Omit<dataProductType, "createdAt">> & { id: string }
 ): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient();
-  const id = (await supabase.auth.getSession()).data.session?.user.id;
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", id!);
-
-  if (error || !data || data.length === 0 || data[0].admin == null) {
-    return { success: false, error: "UNAUTHORIZED" };
-  }
-  const admin = data[0].admin;
-  if (!admin) {
-    return { success: false, error: "UNAUTHORIZED" };
+  const parsed = productUpdateSchema.safeParse(product);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { success: false, error: `${issue.path.join(".") || "Product"}: ${issue.message}` };
   }
 
   try {
-    const { id, ...updates } = product;
-
-    // Explicitly map camelCase to snake_case for Supabase
-    const dbUpdates: { [key: string]: any } = { ...updates };
-    if (typeof dbUpdates.inStock !== 'undefined') {
-      dbUpdates.in_stock = dbUpdates.inStock;
-      delete dbUpdates.inStock;
-    }
-    if (typeof dbUpdates.customPrice !== 'undefined') {
-      dbUpdates.custom_price = dbUpdates.customPrice;
-      delete dbUpdates.customPrice;
-    }
-    if (typeof dbUpdates.unstitchPrice !== 'undefined') {
-      dbUpdates.unstitch_price = dbUpdates.unstitchPrice;
-      delete dbUpdates.unstitchPrice;
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return { success: false, error: "UNAUTHORIZED" };
     }
 
-    const res = await supabase.from("products").update(dbUpdates).eq("id", id);
-
-    if (res.error) {
-      return { success: false, error: res.error.message };
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("admin")
+      .eq("id", user.id)
+      .single();
+    if (profileError || !profile?.admin) {
+      return { success: false, error: "UNAUTHORIZED" };
     }
 
+    const values = parsed.data;
+    // Undefined fields are omitted by the client, preserving partial updates.
+    const { error } = await supabase.from("products").update({
+      title: values.title,
+      description: values.description,
+      media: values.media,
+      price: values.price,
+      custom_price: values.customPrice,
+      unstitch_price: values.unstitchPrice,
+      dispatch: values.dispatch,
+      sizes: values.sizes,
+      in_stock: values.inStock,
+      type: values.type,
+    }).eq("id", values.id).select("id").single();
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath(`/products/${values.id}`);
+    revalidatePath("/search");
+    revalidatePath("/admin");
     return { success: true };
   } catch (error: unknown) {
-    return { success: false, error: (error as Error).message };
+    return { success: false, error: error instanceof Error ? error.message : "Failed to update product" };
   }
 }

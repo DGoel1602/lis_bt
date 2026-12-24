@@ -55,6 +55,11 @@ export default function ProductCard(props: propsType) {
             loading={props.priority ? "eager" : "lazy"}
             className="w-full h-full object-cover object-top"
           />
+          {!props.product.inStock && (
+            <span className="absolute bottom-3 left-0 bg-red-100 text-red-600 text-xs px-2 py-1 rounded-r-full">
+              Out of Stock
+            </span>
+          )}
           <button
             onClick={(e) => {
               e.preventDefault();
@@ -81,38 +86,43 @@ export default function ProductCard(props: propsType) {
         </div>
       </Link>
       {user && customData.admin == true && (
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button variant="destructive" className="mr-2">
-              <Trash></Trash>
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Delete Product</DialogTitle>
-              <DialogDescription>
-                Are you sure you want to delete this product
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="flex w-full flex-row justify-between">
-              <DialogClose asChild className="w-2/5">
-                <Button className="w-2/5" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button
-                className="w-2/5"
-                onClick={async () => {
-                  await delProduct(props.product.id);
-                  await props.updateProducts();
-                }}
-                variant="destructive"
-              >
-                Delete
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/admin?edit=${props.product.id}`}>Edit</Link>
+          </Button>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="destructive" className="mr-2">
+                <Trash></Trash>
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+              <DialogHeader>
+                <DialogTitle>Delete Product</DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to delete this product
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="flex w-full flex-row justify-between">
+                <DialogClose asChild className="w-2/5">
+                  <Button className="w-2/5" variant="outline">
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button
+                  className="w-2/5"
+                  onClick={async () => {
+                    await delProduct(props.product.id);
+                    await props.updateProducts();
+                  }}
+                  variant="destructive"
+                >
+                  Delete
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
       )}
     </div>
   );

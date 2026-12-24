@@ -1,13 +1,21 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useCallback } from "react";
 import { SelectDemo } from "./sortByCombobox";
 import { dataProductType } from "@/app/(data)/getProducts";
 import ProductCard from "./productCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+
+type ListPosition = {
+  key: string;
+  page: number;
+  sort: string;
+  inStock: boolean;
+  scrollY: number;
+};
 
 interface ProductGridClientProps {
   initialProducts: dataProductType[];
@@ -38,14 +46,18 @@ export default function ProductGridClient({
     initialProducts.length < initialTotalCount
   );
   const [showInStockOnly, setShowInStockOnly] = useState(false);
-  const [filteredProducts, setFilteredProducts] =
-    useState<dataProductType[]>(initialProducts);
+  const filteredProducts = productsData.filter((product) => !showInStockOnly || product.inStock);
+  const listKey = JSON.stringify([collection, search]);
+  const previousQuery = useRef<{ key: string; sort: string; initialProducts: dataProductType[] } | null>(null);
+  const loadedPage = useRef(0);
+  const requestVersion = useRef(0);
+  const pendingScroll = useRef<number | null>(null);
 
   const observer = useRef<IntersectionObserver | null>(null);
   const lastProductRef = useCallback(
     (node: HTMLDivElement | null) => {
-      if (loading) return;
       if (observer.current) observer.current.disconnect();
+      if (loading) return;
       observer.current = new IntersectionObserver((entries) => {
         if (entries[0].isIntersecting && hasMore) {
           setPage((prev) => prev + 1);
@@ -57,50 +69,95 @@ export default function ProductGridClient({
   );
 
   async function fetchProducts(pageToLoad: number, reset = false) {
+    const version = requestVersion.current;
     setLoading(true);
-
     const [fetchedProducts, count] = await getProductsAction(
-      collection,
-      selectedSort,
-      pageToLoad,
-      search
+      collection, selectedSort, pageToLoad, search
     );
+    if (version !== requestVersion.current) return;
 
     if (reset) {
       setProductsData(fetchedProducts);
-      setHasMore(fetchedProducts.length < count); // set based on count
+      setPage(0);
+      setHasMore(fetchedProducts.length < count);
     } else {
-      setProductsData((prev) => {
-        const newData = [...prev, ...fetchedProducts];
-        setHasMore(newData.length < count); // set based on combined length
-        return newData;
+      setProductsData((previous) => {
+        const products = [...previous, ...fetchedProducts];
+        setHasMore(products.length < count);
+        return products;
       });
     }
-
+    loadedPage.current = pageToLoad;
     setTotalCount(count);
     setLoading(false);
   }
 
-  // Reset on filter/sort/collection change
   useEffect(() => {
-    setPage(0);
-    fetchProducts(0, true);
-  }, [selectedSort, collection, search]);
+    const previous = previousQuery.current;
+    if (previous?.key === listKey && previous.sort === selectedSort && previous.initialProducts === initialProducts) return;
 
-  // Fetch more on scroll
+    const saved: ListPosition | undefined = previous === null
+      ? window.history.state?.productList
+      : undefined;
+    const restore = saved?.key === listKey && Number.isSafeInteger(saved.page) && saved.page >= 0 && Number.isFinite(saved.scrollY)
+      ? saved
+      : undefined;
+    const sort = restore?.sort ?? selectedSort;
+    if (sort !== selectedSort) {
+      setSelectedSort(sort);
+      return;
+    }
+    const lastPage = Math.max(0, Math.ceil(initialTotalCount / Math.max(initialProducts.length, 1)) - 1);
+    const pageToRestore = Math.min(restore?.page ?? 0, lastPage);
+    previousQuery.current = { key: listKey, sort, initialProducts };
+    const version = ++requestVersion.current;
+    if (restore) setShowInStockOnly(restore.inStock);
+    setLoading(true);
+    loadedPage.current = pageToRestore;
+    setPage(pageToRestore);
+
+    // Keep only position/filter metadata in history. Reload products so edits are
+    // visible, then restore the scroll after every previously loaded page exists.
+    Promise.all(Array.from({ length: pageToRestore + 1 }, (_, page) =>
+      getProductsAction(collection, sort, page, search)
+    )).then((pages) => {
+      if (version !== requestVersion.current) return;
+      const products = pages.flatMap(([items]) => items);
+      const count = pages[0][1];
+      pendingScroll.current = restore?.scrollY ?? null;
+      setProductsData(products);
+      setTotalCount(count);
+      setHasMore(products.length < count);
+      setLoading(false);
+    });
+  }, [listKey, selectedSort, initialProducts]);
+
   useEffect(() => {
-    if (page === 0) return; // Already loaded
+    if (page <= loadedPage.current) return;
     fetchProducts(page);
   }, [page]);
 
-  useEffect(() => {
-    setFilteredProducts(() => {
-      return productsData.filter((p) => !showInStockOnly || p.inStock);
-    });
-  }, [productsData, showInStockOnly]);
+  useLayoutEffect(() => {
+    if (loading || pendingScroll.current === null) return;
+    window.scrollTo(0, pendingScroll.current);
+    pendingScroll.current = null;
+  }, [loading, productsData]);
+
+  function rememberPosition(event: React.MouseEvent<HTMLDivElement>) {
+    const link = (event.target as Element).closest('a[href^="/products/"]');
+    if (!link) return;
+    const position: ListPosition = {
+      key: listKey,
+      page: loadedPage.current,
+      sort: selectedSort,
+      inStock: showInStockOnly,
+      scrollY: window.scrollY,
+    };
+    window.history.replaceState({ ...window.history.state, productList: position }, "");
+  }
 
   return (
-    <div className="flex flex-col max-w-7xl mx-auto px-5 mt-6">
+    <div onClickCapture={rememberPosition} className="flex flex-col max-w-7xl mx-auto px-5 mt-6">
       <div className="flex justify-between items-center">
         <p className="text-xs text-slate-800">
           {collection && `${collection}    |    `} {`${totalCount}`} Results

@@ -1,22 +1,9 @@
+import { collections } from "@/lib/product-options";
 import Header from "@/app/components/header";
 import Collections from "./components/collections";
 import Footer from "./components/footer";
 
 export default function Home() {
-  let collections = [
-    "Readymade Suits",
-    "Anarkalis",
-    "Gowns",
-    "Lehangas",
-    "Menswear",
-    "Girls Kids Dresses",
-    "Boys Kids Dresses",
-    "Jewellery",
-    "Sarees",
-    "Blouses",
-    "Indo Western",
-  ];
-
   return (
     <div className="flex flex-col max-w-screen">
       <Header collections={collections}></Header>

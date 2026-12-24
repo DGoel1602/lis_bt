@@ -1,5 +1,6 @@
 "use client";
 
+import { collections } from "@/lib/product-options";
 import { User, Heart, LogOut } from "lucide-react";
 import AppSidebar from "./sidebar";
 import Link from "next/link";
@@ -39,21 +40,7 @@ export default function Header(props: propsType) {
       <header className="flex justify-between w-full items-center py-4 px-3 gap-8 h-16 max-w-7xl mx-auto md:justify-between">
         <div className="flex justify-start items-center gap-4">
           <AppSidebar
-            collections={
-              props.collections || [
-                "Readymade Suits",
-                "Anarkalis",
-                "Gowns",
-                "Lehangas",
-                "Menswear",
-                "Girls Kids Dresses",
-                "Boys Kids Dresses",
-                "Jewellery",
-                "Sarees",
-                "Blouses",
-                "Indo Western",
-              ]
-            }
+            collections={props.collections || collections}
           ></AppSidebar>
           <SearchBar></SearchBar>
         </div>

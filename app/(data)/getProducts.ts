@@ -1,5 +1,7 @@
 "use server";
 
+import { getDispatchText } from "@/lib/product-options";
+
 import supabase from "@/lib/db";
 
 type ProductsType = [dataProductType[], number];
@@ -60,7 +62,7 @@ export default async function getProducts(
           price: product.price,
           customPrice: product.custom_price,
           unstitchPrice: product.unstitch_price,
-          dispatch: product.dispatch,
+          dispatch: getDispatchText(product.dispatch),
           sizes: product.sizes,
           inStock: product.in_stock,
           type: product.type,

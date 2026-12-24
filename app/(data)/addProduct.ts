@@ -1,44 +1,56 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { dataProductType } from "./getProducts";
 import { createClient } from "@/utils/supabase/server";
+import { productSchema } from "./product-schema";
 
 export async function addProduct(
   product: Omit<dataProductType, "id" | "createdAt">
 ): Promise<{ success: boolean; id?: string; error?: string }> {
-  const supabase = await createClient();
-  const id = (await supabase.auth.getSession()).data.session?.user.id;
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", id!);
-  if (error || data[0].admin == null) {
-    return { success: false, error: "UNAUTHORIZED" };
+  const parsed = productSchema.safeParse(product);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { success: false, error: `${issue.path.join(".") || "Product"}: ${issue.message}` };
   }
-  const admin = data[0].admin;
-  if (!admin) {
-    return { success: false, error: "UNAUTHORIZED" };
-  }
-  try {
-    const res = await supabase.from("products").insert({
-      title: product.title,
-      description: product.description,
-      media: product.media,
-      price: product.price,
-      custom_price: product.customPrice,
-      unstitch_price: product.unstitchPrice,
-      dispatch: product.dispatch,
-      sizes: product.sizes,
-      in_stock: product.inStock,
-      type: product.type,
-    });
 
-    if (res.error) {
-      return { success: false, error: res.error.message };
+  try {
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return { success: false, error: "UNAUTHORIZED" };
     }
 
-    return { success: true };
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("admin")
+      .eq("id", user.id)
+      .single();
+    if (profileError || !profile?.admin) {
+      return { success: false, error: "UNAUTHORIZED" };
+    }
+
+    const values = parsed.data;
+    const { data, error } = await supabase.from("products").insert({
+      title: values.title,
+      description: values.description,
+      media: values.media,
+      price: values.price,
+      custom_price: values.customPrice,
+      unstitch_price: values.unstitchPrice,
+      dispatch: values.dispatch,
+      sizes: values.sizes,
+      in_stock: values.inStock,
+      type: values.type,
+    }).select("id").single();
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath("/search");
+    return { success: true, id: data.id };
   } catch (error: unknown) {
-    return { success: false, error: (error as Error).message };
+    return { success: false, error: error instanceof Error ? error.message : "Failed to add product" };
   }
 }

@@ -1,5 +1,7 @@
 "use server";
 
+import { getDispatchText } from "@/lib/product-options";
+
 import supabase from "@/lib/db";
 import { dataProductType } from "./getProducts";
 
@@ -23,7 +25,7 @@ export default async function getProductById(id: string) {
       price: data.price,
       customPrice: data.custom_price,
       unstitchPrice: data.unstitch_price,
-      dispatch: data.dispatch,
+      dispatch: getDispatchText(data.dispatch),
       sizes: data.sizes,
       inStock: data.in_stock,
       type: data.type,

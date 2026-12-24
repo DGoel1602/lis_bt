@@ -1,3 +1,4 @@
+import { collections } from "@/lib/product-options";
 import getProductById from "@/app/(data)/getProductById";
 import Footer from "@/app/components/footer";
 import Header from "@/app/components/header";
@@ -9,21 +10,6 @@ type Props = { params: ParamsType };
 export default async function Page({ params }: Props) {
   const { id } = await params;
   const product = await getProductById(id);
-  
-  // Rest of your existing code...
-  const cols = [
-    "Readymade Suits",
-    "Anarkalis",
-    "Gowns",
-    "Lehangas",
-    "Menswear",
-    "Girls Kids Dresses",
-    "Boys Kids Dresses",
-    "Jewellery",
-    "Sarees",
-    "Blouses",
-    "Indo Western",
-  ];
 
   if (!product) {
     return <div>Product not found.</div>;
@@ -31,7 +17,7 @@ export default async function Page({ params }: Props) {
 
   return (
     <div>
-      <Header collections={cols} />
+      <Header collections={collections} />
       <ProductDetailsClient product={product} />
       <Footer />
     </div>

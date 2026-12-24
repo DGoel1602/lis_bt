@@ -21,6 +21,7 @@ export default function Collections(props: propsType) {
               <div className="mx-1 basis-[37.5%] shrink-0 aspect-square overflow-hidden">
                 <img
                   src={`/categories/${a.toLowerCase()}.jpg`}
+                  alt={a}
                   className="w-full h-full object-top object-cover"
                 ></img>
               </div>

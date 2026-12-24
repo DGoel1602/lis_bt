@@ -1,4 +1,6 @@
 "use client";
+
+import { getDispatchText } from "@/lib/product-options";
 import { dataProductType as Product } from "@/app/(data)/getProducts";
 import {
   createContext,
@@ -133,7 +135,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
               price: product.price,
               customPrice: product.custom_price,
               unstitchPrice: product.unstitch_price,
-              dispatch: product.dispatch,
+              dispatch: getDispatchText(product.dispatch),
               sizes: product.sizes,
               inStock: product.in_stock,
               type: product.type,

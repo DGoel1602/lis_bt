@@ -202,6 +202,17 @@ export default function CartSidebar() {
           )}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <p className="text-sm text-gray-700">
+                To book, you can also DM us or contact us directly on WhatsApp at{" "}
+                <a
+                  href="https://wa.me/16892677473"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-600 underline"
+                >
+                  +1 (689) 267-7473
+                </a>.
+              </p>
               <FormField
                 control={form.control}
                 name="customerPhone"
