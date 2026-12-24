@@ -24,7 +24,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useRef, useState } from "react";
-import { Check, LoaderIcon, X } from "lucide-react";
+import { Check, GripVertical, LoaderIcon, Plus, X } from "lucide-react";
+import Link from "next/link";
 import {
   DragDropContext,
   Droppable,
@@ -92,14 +93,14 @@ function detectCoverMedia(url: string): Promise<CoverMediaType> {
   });
 }
 
-function MediaPreview({ item }: { item: ProductMedia }) {
+function MediaPreview({ item, index }: { item: ProductMedia; index: number }) {
   const fileType = useFileTypeDetector(item.preview);
   const isVideo = item.file ? item.file.type.startsWith("video/") : fileType === "video";
 
   return isVideo ? (
-    <video src={item.preview} controls className="w-fit rounded" />
+    <video src={item.preview} controls className="h-full w-full object-contain" />
   ) : (
-    <img src={item.preview} alt="preview" className="w-fit rounded object-cover" />
+    <img src={item.preview} alt={`Product media ${index + 1}`} className="h-full w-full object-contain" />
   );
 }
 
@@ -110,11 +111,24 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
     product?.media.map((url, index) => ({ id: `existing-${index}`, url, preview: url })) ?? []
   );
   const previewUrls = useRef(new Set<string>());
+  const mediaInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
   const [mediaError, setMediaError] = useState("");
+  const savedDispatch = getDispatchText(product?.dispatch ?? "");
+  const availableDispatchOptions = savedDispatch && !dispatchOptions.includes(savedDispatch)
+    ? [...dispatchOptions, savedDispatch]
+    : dispatchOptions;
+  const categoryOptions = Array.from(new Set([...collections, "Other", ...(product ? [product.type] : [])]));
+  const sizeOptions = Array.from(new Set([...sizes, ...(product?.sizes ?? [])]));
+  const otherSizes = ["Unstitched", "Customized", "One Size"];
+  const sizeGroups = [
+    { label: "Adult sizes", options: sizeOptions.filter((size) => !otherSizes.includes(size) && !/(months|years)$/.test(size)) },
+    { label: "Children's sizes", options: sizeOptions.filter((size) => /(months|years)$/.test(size)) },
+    { label: "Other options", options: sizeOptions.filter((size) => otherSizes.includes(size)) },
+  ];
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -122,7 +136,7 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
       title: product?.title ?? "",
       type: product?.type ?? "Other",
       sizes: product?.sizes ?? [],
-      dispatch: getDispatchText(product?.dispatch ?? ""),
+      dispatch: savedDispatch,
       inStock: product?.inStock ?? true,
       description: product?.description ?? "",
       price: product?.price ?? 0,
@@ -235,13 +249,19 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
     setStatus(null);
   }
 
-  function onDragEnd(result: DropResult) {
-    if (!result.destination) return;
-    const items = [...mediaFiles];
-    const [moved] = items.splice(result.source.index, 1);
-    items.splice(result.destination.index, 0, moved);
-    setMediaFiles(items);
+  function moveMedia(from: number, to: number) {
+    if (to < 0 || to >= mediaFiles.length) return;
+    setMediaFiles((items) => {
+      const reordered = [...items];
+      const [moved] = reordered.splice(from, 1);
+      reordered.splice(to, 0, moved);
+      return reordered;
+    });
     setStatus(null);
+  }
+
+  function onDragEnd(result: DropResult) {
+    if (result.destination) moveMedia(result.source.index, result.destination.index);
   }
 
   if (isUserLoading || isCustomDataLoading) {
@@ -254,289 +274,302 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
   return (
     <>
       <Header collections={collections} />
-      <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          onChange={() => setStatus(null)}
-          className="m-5"
-        >
-          <fieldset disabled={isSubmitting} className="space-y-8 min-w-0">
-            <h1 className="text-2xl font-bold">{productId ? "Edit product" : "Make product"}</h1>
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Title</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Title" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Type</FormLabel>
-                  <FormControl>
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
-                      <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder="Other" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectLabel>Type</SelectLabel>
-                          {[...collections, "Other"].map((c) => {
-                            return (
-                              <SelectItem key={c} value={c}>
-                                {c}
-                              </SelectItem>
-                            );
-                          })}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="sizes"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Sizes</FormLabel>
-                  <FormControl>
-                    <ToggleGroup
-                      type="multiple"
-                      className="flex flex-wrap gap-2"
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
-                      {sizes.map((size) => (
-                        <ToggleGroupItem
-                          key={size}
-                          value={size}
-                          className="px-20 py-2 text-lg rounded-xl border w-fit data-[state=on]:bg-slate-800 data-[state=on]:text-white"
-                        >
-                          <p>{size}</p>
-                        </ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="dispatch"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Dispatch</FormLabel>
-                  <FormControl>
-                    <RadioGroup
-                      className="flex flex-col gap-2 mt-3"
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
-                      {dispatchOptions.map((type) => (
-                        <div className="flex gap-3" key={type}>
-                          <RadioGroupItem
-                            key={type}
-                            value={type}
-                            id={type}
-                            className="px-2 py-2 text-lg rounded-xl border w-fit"
-                          />
-                          <Label htmlFor={type}>{type}</Label>
-                        </div>
-                      ))}
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="inStock"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>In Stock</FormLabel>
-                  <FormControl>
-                    <div className="flex items-center space-x-2">
-                      <Switch
-                        id="inStock-switch"
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                      <Label htmlFor="inStock-switch">In stock</Label>
-                    </div>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="price"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Normal Price</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      min="1"
-                      step="any"
-                      {...field}
-                      value={Number.isNaN(field.value) ? "" : field.value}
-                      onChange={(event) => field.onChange(event.target.valueAsNumber)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="customPrice"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Customised Price</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      min="1"
-                      step="any"
-                      {...field}
-                      value={Number.isNaN(field.value) ? "" : field.value}
-                      onChange={(event) => field.onChange(event.target.valueAsNumber)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="unstitchPrice"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Unstitched Price</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      min="1"
-                      step="any"
-                      {...field}
-                      value={Number.isNaN(field.value) ? "" : field.value}
-                      onChange={(event) => field.onChange(event.target.valueAsNumber)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+      <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+        <Form {...form}>
+          <form noValidate onSubmit={form.handleSubmit(onSubmit)} onChange={() => setStatus(null)}>
+            <fieldset disabled={isSubmitting} className="min-w-0 space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
+                <h1 className="text-2xl font-bold">{productId ? "Edit product" : "Create product"}</h1>
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link href="/search">Back to products</Link>
+                </Button>
+              </div>
 
-            <div>
-              <Label htmlFor="product-media">Images and videos</Label>
-              <Input
-                id="product-media"
-                type="file"
-                name="file"
-                accept="image/*,video/*"
-                multiple
-                onChange={handleFileChange}
-              />
-              {mediaError && <p role="alert" className="text-sm text-red-500 mt-2">{mediaError}</p>}
-            </div>
+              <section aria-labelledby="product-details-heading" className="space-y-5">
+                <h2 id="product-details-heading" className="text-lg font-semibold">Product details</h2>
+                <div className="grid gap-5 sm:grid-cols-3">
+                  <FormField
+                    control={form.control}
+                    name="title"
+                    render={({ field }) => (
+                      <FormItem className="sm:col-span-2">
+                        <FormLabel>Title</FormLabel>
+                        <FormControl>
+                          <Input className="h-11" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="type"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Category</FormLabel>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger ref={field.ref} onBlur={field.onBlur} className="min-h-11 w-full">
+                              <SelectValue placeholder="Choose a category" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectLabel>Category</SelectLabel>
+                              {categoryOptions.map((category) => (
+                                <SelectItem key={category} value={category}>{category}</SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description</FormLabel>
+                      <FormControl>
+                        <Textarea rows={4} className="min-h-28 resize-y" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </section>
 
-            {mediaFiles.length > 0 && (
-              <DragDropContext onDragEnd={onDragEnd}>
-                <Droppable droppableId="droppable" direction="horizontal">
-                  {(provided) => (
-                    <div
-                      {...provided.droppableProps}
-                      ref={provided.innerRef}
-                      className="flex max-h-[80vh] overflow-x-auto relative max-w-[95%]"
-                    >
-                      {mediaFiles.map((item, index) => (
-                        <Draggable
-                          key={item.id}
-                          draggableId={item.id}
-                          index={index}
-                          isDragDisabled={isSubmitting}
+              <section aria-labelledby="product-availability-heading" className="space-y-6 border-t border-slate-200 pt-6">
+                <h2 id="product-availability-heading" className="text-lg font-semibold">Sizes and availability</h2>
+                <FormField
+                  control={form.control}
+                  name="sizes"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Sizes</FormLabel>
+                      <p className="text-sm text-slate-600">Select all that apply.</p>
+                      <FormControl>
+                        <ToggleGroup
+                          ref={field.ref}
+                          type="multiple"
+                          aria-label="Sizes"
+                          className="w-full flex-col items-stretch gap-4"
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          onBlur={field.onBlur}
                         >
-                          {(provided) => (
-                            <div
-                              ref={provided.innerRef}
-                              {...provided.draggableProps}
-                              {...provided.dragHandleProps}
-                              className="cursor-grab p-1 basis-[40%] shrink-0 py-5 border-2 border-black active:cursor-grabbing"
-                            >
-                              <div className="relative w-fit">
-                                <MediaPreview item={item} />
-                                <button
-                                  type="button"
-                                  aria-label={`Remove media ${index + 1}`}
-                                  onClick={() => remove(item.id)}
-                                  className="absolute top-3 right-3 rounded-full bg-white w-5 h-5 flex items-center justify-center"
-                                >
-                                  <X className="w-4" />
-                                </button>
+                          {sizeGroups.map((group) => (
+                            <div key={group.label} className="space-y-2" role="group" aria-label={group.label}>
+                              <p className="text-sm text-slate-600">{group.label}</p>
+                              <div className="flex flex-wrap gap-2">
+                                {group.options.map((size) => (
+                                  <ToggleGroupItem
+                                    key={size}
+                                    value={size}
+                                    className="min-h-11 min-w-11 flex-none rounded-md border border-slate-300 px-3 text-sm first:rounded-md last:rounded-md data-[state=on]:border-slate-800 data-[state=on]:bg-slate-800 data-[state=on]:text-white"
+                                  >
+                                    {size}
+                                  </ToggleGroupItem>
+                                ))}
                               </div>
                             </div>
-                          )}
-                        </Draggable>
-                      ))}
-                      {provided.placeholder}
+                          ))}
+                        </ToggleGroup>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="grid gap-6 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="dispatch"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Dispatch</FormLabel>
+                        <FormControl>
+                          <RadioGroup ref={field.ref} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} aria-label="Dispatch" className="gap-1">
+                            {availableDispatchOptions.map((option, index) => (
+                              <div className="flex min-h-11 items-center gap-3" key={option}>
+                                <RadioGroupItem value={option} id={`dispatch-${index}`} />
+                                <Label htmlFor={`dispatch-${index}`} className="flex min-h-11 flex-1 items-center leading-5">{option}</Label>
+                              </div>
+                            ))}
+                          </RadioGroup>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="inStock"
+                    render={({ field }) => (
+                      <FormItem className="flex min-h-11 items-center gap-3 self-start sm:mt-6">
+                        <FormControl>
+                          <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                        <FormLabel className="flex min-h-11 items-center">In stock</FormLabel>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </section>
+
+              <section aria-labelledby="product-pricing-heading" className="space-y-5 border-t border-slate-200 pt-6">
+                <div className="space-y-1">
+                  <h2 id="product-pricing-heading" className="text-lg font-semibold">Pricing</h2>
+                  <p className="text-sm text-slate-600">Prices are in USD.</p>
+                </div>
+                <div className="grid gap-5 sm:grid-cols-3">
+                  {([
+                    { name: "price", label: "Standard price" },
+                    { name: "customPrice", label: "Customized price" },
+                    { name: "unstitchPrice", label: "Unstitched price" },
+                  ] as const).map(({ name, label }) => (
+                    <FormField
+                      key={name}
+                      control={form.control}
+                      name={name}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{label}</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              inputMode="decimal"
+                              min="1"
+                              step="any"
+                              className="h-11"
+                              {...field}
+                              value={Number.isNaN(field.value) ? "" : field.value}
+                              onChange={(event) => field.onChange(event.target.valueAsNumber)}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ))}
+                </div>
+              </section>
+
+              <section aria-labelledby="product-media-heading" className="space-y-4 border-t border-slate-200 pt-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="product-media-heading" className="text-lg font-semibold">Images and videos</h2>
+                  <Button type="button" variant="outline" className="min-h-11" onClick={() => mediaInput.current?.click()}>
+                    <Plus aria-hidden="true" />
+                    Add images or videos
+                  </Button>
+                </div>
+                <p id="product-media-help" className="text-sm text-slate-600">
+                  Put the cover image first. Drag the handle or use Previous and Next to reorder.
+                </p>
+                <Input
+                  ref={mediaInput}
+                  id="product-media"
+                  type="file"
+                  name="file"
+                  accept="image/*,video/*"
+                  multiple
+                  aria-label="Add images or videos"
+                  aria-describedby="product-media-help"
+                  className="sr-only"
+                  tabIndex={-1}
+                  onChange={handleFileChange}
+                />
+                {mediaError && <p role="alert" className="text-sm text-red-500">{mediaError}</p>}
+                {mediaFiles.length === 0 && <p className="text-sm text-slate-500">No images or videos added.</p>}
+
+                {mediaFiles.length > 0 && (
+                  <DragDropContext onDragEnd={onDragEnd}>
+                    <Droppable droppableId="droppable" direction="horizontal">
+                      {(provided) => (
+                        <div {...provided.droppableProps} ref={provided.innerRef} className="flex gap-3 overflow-x-auto pb-2">
+                          {mediaFiles.map((item, index) => (
+                            <Draggable key={item.id} draggableId={item.id} index={index} isDragDisabled={isSubmitting} disableInteractiveElementBlocking>
+                              {(provided) => (
+                                <div ref={provided.innerRef} {...provided.draggableProps} className="w-44 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-white">
+                                  <div className="flex items-center justify-between">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      {...provided.dragHandleProps}
+                                      aria-label={`Drag media ${index + 1} to reorder`}
+                                      className="h-11 w-11 cursor-grab active:cursor-grabbing"
+                                    >
+                                      <GripVertical aria-hidden="true" />
+                                    </Button>
+                                    <span className="text-xs font-medium text-slate-700">{index === 0 ? "Cover" : `Media ${index + 1}`}</span>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Remove media ${index + 1}`}
+                                      onClick={() => remove(item.id)}
+                                      className="h-11 w-11"
+                                    >
+                                      <X aria-hidden="true" />
+                                    </Button>
+                                  </div>
+                                  <div className="aspect-4/5 bg-slate-50">
+                                    <MediaPreview item={item} index={index} />
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-2 border-t border-slate-200 p-2">
+                                    <Button type="button" variant="outline" className="min-h-11 px-2 text-xs" disabled={index === 0} aria-label={`Move media ${index + 1} left`} onClick={() => moveMedia(index, index - 1)}>
+                                      Previous
+                                    </Button>
+                                    <Button type="button" variant="outline" className="min-h-11 px-2 text-xs" disabled={index === mediaFiles.length - 1} aria-label={`Move media ${index + 1} right`} onClick={() => moveMedia(index, index + 1)}>
+                                      Next
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+                            </Draggable>
+                          ))}
+                          {provided.placeholder}
+                        </div>
+                      )}
+                    </Droppable>
+                  </DragDropContext>
+                )}
+              </section>
+
+              <div className="flex flex-col gap-4 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 text-sm">
+                  {isSubmitting && (
+                    <div role="status" className="flex items-center gap-2">
+                      <LoaderIcon className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Saving product...
                     </div>
                   )}
-                </Droppable>
-              </DragDropContext>
-            )}
-
-            {isSubmitting && (
-              <div role="status" className="flex items-center gap-2">
-                <LoaderIcon className="w-5 animate-spin" />
-                Saving product...
+                  {status && (
+                    <div role={status.type === "error" ? "alert" : "status"} className={`flex items-center gap-2 ${status.type === "error" ? "text-red-500" : "text-green-600"}`}>
+                      {status.type === "success" && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                      {status.message}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-3 sm:ml-auto sm:flex-row">
+                  {status?.type === "success" && productId && (
+                    <Button asChild variant="outline" className="min-h-11">
+                      <Link href={`/products/${productId}`}>View product</Link>
+                    </Button>
+                  )}
+                  <Button type="submit" disabled={isSubmitting} className="min-h-11">
+                    {isSubmitting ? "Saving..." : productId ? "Save changes" : "Create product"}
+                  </Button>
+                </div>
               </div>
-            )}
-            {status && (
-              <div
-                role={status.type === "error" ? "alert" : "status"}
-                className={`flex items-center gap-2 ${status.type === "error" ? "text-red-500" : "text-green-600"}`}
-              >
-                {status.type === "success" && <Check className="w-5" />}
-                {status.message}
-              </div>
-            )}
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : productId ? "Save changes" : "Submit"}
-            </Button>
-          </fieldset>
-        </form>
-      </Form>
+            </fieldset>
+          </form>
+        </Form>
+      </main>
       <Footer />
     </>
   );
