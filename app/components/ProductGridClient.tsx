@@ -24,7 +24,8 @@ interface ProductGridClientProps {
     col: string,
     sort: string,
     page: number,
-    search: string
+    search: string,
+    inStockOnly?: boolean
   ) => Promise<[dataProductType[], number]>;
 }
 
@@ -42,13 +43,13 @@ export default function ProductGridClient({
   const [totalCount, setTotalCount] = useState<Number>(initialTotalCount);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [hasMore, setHasMore] = useState(
     initialProducts.length < initialTotalCount
   );
   const [showInStockOnly, setShowInStockOnly] = useState(false);
-  const filteredProducts = productsData.filter((product) => !showInStockOnly || product.inStock);
   const listKey = JSON.stringify([collection, search]);
-  const previousQuery = useRef<{ key: string; sort: string; initialProducts: dataProductType[] } | null>(null);
+  const previousQuery = useRef<{ key: string; sort: string; inStock: boolean; initialProducts: dataProductType[] } | null>(null);
   const loadedPage = useRef(0);
   const requestVersion = useRef(0);
   const pendingScroll = useRef<number | null>(null);
@@ -71,30 +72,38 @@ export default function ProductGridClient({
   async function fetchProducts(pageToLoad: number, reset = false) {
     const version = requestVersion.current;
     setLoading(true);
-    const [fetchedProducts, count] = await getProductsAction(
-      collection, selectedSort, pageToLoad, search
-    );
-    if (version !== requestVersion.current) return;
+    setLoadError(false);
+    try {
+      const [fetchedProducts, count] = await getProductsAction(
+        collection, selectedSort, pageToLoad, search, showInStockOnly
+      );
+      if (version !== requestVersion.current) return;
 
-    if (reset) {
-      setProductsData(fetchedProducts);
-      setPage(0);
-      setHasMore(fetchedProducts.length < count);
-    } else {
-      setProductsData((previous) => {
-        const products = [...previous, ...fetchedProducts];
-        setHasMore(products.length < count);
-        return products;
-      });
+      if (reset) {
+        setProductsData(fetchedProducts);
+        setPage(0);
+        setHasMore(fetchedProducts.length < count);
+      } else {
+        setProductsData((previous) => {
+          const products = [...previous, ...fetchedProducts];
+          setHasMore(products.length < count);
+          return products;
+        });
+      }
+      loadedPage.current = pageToLoad;
+      setTotalCount(count);
+    } catch {
+      if (version !== requestVersion.current) return;
+      setLoadError(true);
+      setHasMore(false);
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
     }
-    loadedPage.current = pageToLoad;
-    setTotalCount(count);
-    setLoading(false);
   }
 
   useEffect(() => {
     const previous = previousQuery.current;
-    if (previous?.key === listKey && previous.sort === selectedSort && previous.initialProducts === initialProducts) return;
+    if (previous?.key === listKey && previous.sort === selectedSort && previous.inStock === showInStockOnly && previous.initialProducts === initialProducts) return;
 
     const saved: ListPosition | undefined = previous === null
       ? window.history.state?.productList
@@ -103,23 +112,25 @@ export default function ProductGridClient({
       ? saved
       : undefined;
     const sort = restore?.sort ?? selectedSort;
-    if (sort !== selectedSort) {
+    const inStock = restore?.inStock ?? showInStockOnly;
+    if (sort !== selectedSort || inStock !== showInStockOnly) {
       setSelectedSort(sort);
+      setShowInStockOnly(inStock);
       return;
     }
     const lastPage = Math.max(0, Math.ceil(initialTotalCount / Math.max(initialProducts.length, 1)) - 1);
     const pageToRestore = Math.min(restore?.page ?? 0, lastPage);
-    previousQuery.current = { key: listKey, sort, initialProducts };
+    previousQuery.current = { key: listKey, sort, inStock, initialProducts };
     const version = ++requestVersion.current;
-    if (restore) setShowInStockOnly(restore.inStock);
     setLoading(true);
+    setLoadError(false);
     loadedPage.current = pageToRestore;
     setPage(pageToRestore);
 
     // Keep only position/filter metadata in history. Reload products so edits are
     // visible, then restore the scroll after every previously loaded page exists.
     Promise.all(Array.from({ length: pageToRestore + 1 }, (_, page) =>
-      getProductsAction(collection, sort, page, search)
+      getProductsAction(collection, sort, page, search, inStock)
     )).then((pages) => {
       if (version !== requestVersion.current) return;
       const products = pages.flatMap(([items]) => items);
@@ -129,8 +140,13 @@ export default function ProductGridClient({
       setTotalCount(count);
       setHasMore(products.length < count);
       setLoading(false);
+    }).catch(() => {
+      if (version !== requestVersion.current) return;
+      setLoadError(true);
+      setHasMore(false);
+      setLoading(false);
     });
-  }, [listKey, selectedSort, initialProducts]);
+  }, [listKey, selectedSort, showInStockOnly, initialProducts]);
 
   useEffect(() => {
     if (page <= loadedPage.current) return;
@@ -157,7 +173,7 @@ export default function ProductGridClient({
   }
 
   return (
-    <div onClickCapture={rememberPosition} className="flex flex-col max-w-7xl mx-auto px-5 mt-6">
+    <div onClickCapture={rememberPosition} className="flex flex-col w-full max-w-7xl mx-auto px-5 mt-6">
       <div className="flex justify-between items-center">
         <p className="text-xs text-slate-800">
           {collection && `${collection}    |    `} {`${totalCount}`} Results
@@ -185,9 +201,15 @@ export default function ProductGridClient({
         </p>
       )}
 
+      {loadError && (
+        <p role="alert" className="text-sm text-red-600 mt-4">
+          Unable to load products. Please refresh and try again.
+        </p>
+      )}
+
       <div className="grid grid-cols-2 row-auto gap-1 lg:grid-cols-4 md:gap-3 mb-10 mt-8">
-        {filteredProducts.map((product, idx) => {
-          if (idx === filteredProducts.length - 1) {
+        {productsData.map((product, idx) => {
+          if (idx === productsData.length - 1) {
             return (
               <div ref={lastProductRef} key={product.id}>
                 <ProductCard

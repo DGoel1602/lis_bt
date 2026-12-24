@@ -25,24 +25,20 @@ export default async function getProducts(
   col: string,
   sort: string,
   page: number,
-  search: string
+  search: string,
+  inStockOnly = false
 ) {
   let res = supabase.from("products").select("*", { count: "exact" });
   if (col) {
     res = res.eq("type", col);
   }
-  res = res.order("created_at", { ascending: false });
-  if (sort) {
-    if (sort == "p0") {
-      res = res.order("price", { ascending: true });
-    } else if (sort == "p1") {
-      res = res.order("price", { ascending: false });
-    } else if (sort == "d0") {
-      res = res.order("created_at", { ascending: false });
-    } else if (sort == "d1") {
-      res = res.order("created_at", { ascending: true });
-    }
+  if (inStockOnly) {
+    res = res.eq("in_stock", true);
   }
+  res = sort === "p0" || sort === "p1"
+    ? res.order("price", { ascending: sort === "p0" })
+    : res.order("created_at", { ascending: sort === "d1" });
+  res = res.order("id", { ascending: true });
   if (search){
     res = res.or(`title.ilike.%${search}%,description.ilike.%${search}%,dispatch.ilike.%${search}%,type.ilike.%${search}%`);
   }
@@ -50,7 +46,8 @@ export default async function getProducts(
   const pageLength = 25;
   res = res.range(page * pageLength, page * pageLength + (pageLength - 1));
 
-  const { data, count } = await res;
+  const { data, count, error } = await res;
+  if (error) throw new Error("Unable to load products. Please try again.");
 
   if (data?.length) {
     return [
@@ -70,11 +67,9 @@ export default async function getProducts(
           createdAt: product.created_at,
         };
       }),
-      count as number,
+      count ?? 0,
     ] as ProductsType;
   } else {
-    return [[], count] as ProductsType;
+    return [[], count ?? 0] as ProductsType;
   }
-
-  // return [[], 0] as ProductsType
 }

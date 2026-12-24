@@ -44,10 +44,12 @@ export default function ProductCard(props: propsType) {
     <div key={`${props.product.title}`} className="w-full aspect-3/5 mb-5">
       <Link href={`/products/${props.product.id}`}>
         <div className="basis-full shrink-0 aspect-2/3 relative">
-          <div className="absolute top-3 left-0 z-10 bg-gray-100 text-xs px-2 py-1 rounded-r-full">
-            {props.product.dispatch === "Ready to be shipped!"
-              ? "Ready to Ship"
-              : "Preorder"}
+          <div className={`absolute top-3 left-0 z-10 text-xs px-2 py-1 rounded-r-full ${props.product.inStock ? "bg-gray-100" : "bg-red-100 text-red-600"}`}>
+            {!props.product.inStock
+              ? "Out of Stock"
+              : props.product.dispatch === "Ready to be shipped!"
+                ? "Ready to Ship"
+                : "Preorder"}
           </div>
           <img
             src={props.product.media[0] as string}
@@ -55,11 +57,6 @@ export default function ProductCard(props: propsType) {
             loading={props.priority ? "eager" : "lazy"}
             className="w-full h-full object-cover object-top"
           />
-          {!props.product.inStock && (
-            <span className="absolute bottom-3 left-0 bg-red-100 text-red-600 text-xs px-2 py-1 rounded-r-full">
-              Out of Stock
-            </span>
-          )}
           <button
             onClick={(e) => {
               e.preventDefault();

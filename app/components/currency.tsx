@@ -1,7 +1,6 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { CurrencyContext } from "../currencyContext";
 import currency from "currency.js";
-import { symbol } from "zod";
 
 type propsType = {
   price: number;
@@ -28,11 +27,7 @@ function getCurrencySymbol(isoCode: string, locale = "en-US") {
 
 export function Currency(props: propsType) {
   const [currencyType, _, exchange] = useContext(CurrencyContext);
-  const [price, setPrice] = useState(props.price * exchange);
-
-  useEffect(() => {
-    setPrice(props.price * exchange);
-  }, [props.price, exchange]);
+  const price = props.price * exchange;
 
   return (
     <p className="text-slate-900 text-sm font-semibold">
@@ -40,4 +35,3 @@ export function Currency(props: propsType) {
     </p>
   );
 }
-

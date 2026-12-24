@@ -7,6 +7,8 @@ import {
   useEffect,
   useState,
 } from "react";
+import { toast } from "sonner";
+import { getExchangeRate, supportedCurrencies } from "@/lib/exchange-rate";
 
 type contextType = [string, Dispatch<SetStateAction<string>>, number];
 
@@ -21,32 +23,36 @@ export default function CurrencyLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [currency, setCurrency] = useState("USD");
-  const [exchange, setExchange] = useState(1);
+  const [requestedCurrency, setCurrency] = useState("USD");
+  const [{ currency, exchange }, setSelection] = useState({ currency: "USD", exchange: 1 });
 
   useEffect(() => {
-    const stored = window.localStorage.getItem("currency");
-    if (stored) {
-      setCurrency(stored);
+    try {
+      const stored = window.localStorage.getItem("currency");
+      if (stored && supportedCurrencies.includes(stored)) setCurrency(stored);
+    } catch {
+      // Currency selection still works when browser storage is unavailable.
     }
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem('currency', currency)
-
-    async function setNewPrice() {
-      let exchange = 1;
-      if (currency != "USD") {
-        let apiRes = await fetch(
-          `https://api.frankfurter.dev/v1/latest?base=USD&symbols=${currency}`
-        );
-        let apiResJson = await apiRes.json()
-        exchange = apiResJson["rates"][currency]
+    if (requestedCurrency === currency) return;
+    let current = true;
+    getExchangeRate(requestedCurrency).then((rate) => {
+      if (!current) return;
+      setSelection({ currency: requestedCurrency, exchange: rate });
+      try {
+        window.localStorage.setItem("currency", requestedCurrency);
+      } catch {
+        // Saving a preference is optional.
       }
-      setExchange(exchange);
-    }
-    setNewPrice();
-  }, [currency]);
+    }).catch(() => {
+      if (!current) return;
+      setCurrency(currency);
+      toast.error("Couldn't update currency. Please try again.");
+    });
+    return () => { current = false; };
+  }, [requestedCurrency, currency]);
 
   return (
     <CurrencyContext.Provider value={[currency, setCurrency, exchange]}>

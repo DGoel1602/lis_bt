@@ -1,4 +1,4 @@
-// Run against a local test catalogue with at least 30 products. Playwright can be
+// Run against a local test catalogue with at least 30 in-stock products. Playwright can be
 // supplied through PLAYWRIGHT_MODULE and CHROMIUM_EXECUTABLE without installing it here.
 import assert from "node:assert/strict";
 
@@ -9,7 +9,12 @@ const baseUrl = process.env.BASE_URL || "http://localhost:3000";
 try {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const context = await browser.newContext({ viewport });
+    await context.route("**/*", (route) => {
+      const hostname = new URL(route.request().url()).hostname;
+      return hostname === "localhost" || hostname === "127.0.0.1" ? route.continue() : route.abort();
+    });
     const page = await context.newPage();
+    page.setDefaultTimeout(15000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.route(`${baseUrl}/search**`, async (route) => {
@@ -21,6 +26,9 @@ try {
     await page.goto(`${baseUrl}/search`);
     const products = page.locator('a[href^="/products/"]');
     await products.nth(24).waitFor();
+    for (const product of await products.all()) {
+      assert.equal(await product.getByText(/^(Out of Stock|Ready to Ship|Preorder)$/).count(), 1);
+    }
     await products.nth(24).scrollIntoViewIfNeeded();
     await page.waitForFunction(() => document.querySelectorAll('a[href^="/products/"]').length >= 30);
 
@@ -57,15 +65,34 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('a[href^="/products/"]').length === 25);
 
     await page.getByRole("switch", { name: "In Stock Only" }).click();
+    await page.waitForFunction(() =>
+      document.querySelectorAll('a[href^="/products/"]').length === 25 &&
+      !document.body.textContent.includes("Out of Stock")
+    );
     assert.equal(await page.getByText("Out of Stock", { exact: true }).count(), 0);
-    const inStockHref = await products.first().getAttribute("href");
-    await products.first().click();
+    await products.nth(24).scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelectorAll('a[href^="/products/"]').length >= 30);
+    await products.nth(28).scrollIntoViewIfNeeded();
+    const inStockPosition = await page.evaluate(() => ({
+      y: scrollY,
+      count: document.querySelectorAll('a[href^="/products/"]').length,
+    }));
+    const inStockHref = await products.nth(28).getAttribute("href");
+    await products.nth(28).click();
     await page.waitForURL(`${baseUrl}${inStockHref}`);
     await page.locator("h1").waitFor();
     await page.goBack();
     await page.waitForURL(`${baseUrl}/search`);
     await page.waitForFunction(() => document.querySelector('#in-stock-only')?.getAttribute('aria-checked') === 'true');
+    await page.waitForFunction(({ y, count }) =>
+      document.querySelectorAll('a[href^="/products/"]').length === count && Math.abs(scrollY - y) <= 1,
+    inStockPosition).catch(async (error) => {
+      console.error({ expected: inStockPosition, actual: await page.evaluate(() => ({ y: scrollY, count: document.querySelectorAll('a[href^="/products/"]').length, history: history.state.productList })) });
+      throw error;
+    });
+    await page.getByRole("combobox").filter({ hasText: "Price (low to high)" }).waitFor();
     assert.equal(await page.getByText("Out of Stock", { exact: true }).count(), 0);
+    console.log(`${viewport.width}px: restored stock filter and item 29 at ${inStockPosition.y}px`);
     assert.deepEqual(errors, []);
     await context.close();
   }

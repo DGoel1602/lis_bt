@@ -12,8 +12,9 @@ export default async function MainSearch({ searchParams }: { searchParams: { col
     collection,
     "", // initial sort
     0, // initial page
-    search
-  );
+    search,
+    false
+  ).catch(() => [[], 0] as [dataProductType[], number]);
 
   return (
     <Suspense fallback={

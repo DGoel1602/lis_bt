@@ -8,6 +8,7 @@ import "./globals.css";
 import CurrencyLayout from "./currencyContext";
 import { CartProvider } from "./components/cartContext";
 import { AuthProvider } from "./components/auth-context";
+import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -41,6 +42,7 @@ export default async function RootLayout({
               </CurrencyLayout>
           </CartProvider>
         </AuthProvider>
+        <Toaster />
         <div className="fixed bottom-4 right-4 z-50">
           <a
             href="https://wa.me/16892678636"
