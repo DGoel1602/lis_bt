@@ -57,6 +57,12 @@ export default function ProductCard(props: propsType) {
             loading={props.priority ? "eager" : "lazy"}
             className="w-full h-full object-cover object-top"
           />
+          {props.product.salePercent > 0 && (
+            <span className="absolute bottom-3 left-3 flex size-13 flex-col items-center justify-center rounded-full bg-red-900 text-xs leading-[14px] font-semibold text-white">
+              <span>SALE</span>
+              <span className="text-[11px] leading-[13px] whitespace-nowrap">{props.product.salePercent}% OFF</span>
+            </span>
+          )}
           <button
             onClick={(e) => {
               e.preventDefault();
