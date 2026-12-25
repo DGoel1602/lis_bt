@@ -213,12 +213,12 @@ export default function CartSidebar() {
               <p className="text-sm text-gray-700">
                 To book, you can also DM us or contact us directly on WhatsApp at{" "}
                 <a
-                  href="https://wa.me/16892677473"
+                  href="https://wa.me/16892678636"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-blue-600 underline"
                 >
-                  +1 (689) 267-7473
+                  +1 (689) 267-8636
                 </a>.
               </p>
               <FormField
