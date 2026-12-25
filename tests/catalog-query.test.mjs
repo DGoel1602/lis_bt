@@ -7,8 +7,12 @@ const products = Array.from({ length: 55 }, (_, index) => ({
   id: String(index).padStart(2, "0"),
   created_at: new Date(Date.UTC(2026, 0, 55 - index)).toISOString(),
   price: 100 + Math.floor((54 - index) / 2),
+  sale_percent: index % 4 === 0 ? 50 : 0,
   in_stock: index >= 25,
   dispatch: "Ready to be shipped!",
+})).map((product) => ({
+  ...product,
+  sale_price: Math.round(product.price * (100 - product.sale_percent)) / 100,
 }));
 let lastQuery;
 let failRequest = false;
@@ -44,14 +48,16 @@ hooks.deregister();
 delete globalThis.catalogTestClient;
 
 test("requested sort is primary and equal values have stable ID order", async () => {
-  for (const [sort, order] of [["p0", "price.asc,id.asc"], ["p1", "price.desc,id.asc"], ["d0", "created_at.desc,id.asc"], ["d1", "created_at.asc,id.asc"], ["", "created_at.desc,id.asc"]]) {
+  for (const [sort, order] of [["p0", "sale_price.asc,id.asc"], ["p1", "sale_price.desc,id.asc"], ["d0", "created_at.desc,id.asc"], ["d1", "created_at.asc,id.asc"], ["", "created_at.desc,id.asc"]]) {
     await getProducts("", sort, 0, "");
     assert.equal(lastQuery.get("order"), order);
   }
   const [first] = await getProducts("", "p0", 0, "");
   const [second] = await getProducts("", "p0", 1, "");
-  const expected = [...products].sort((a, b) => a.price - b.price || a.id.localeCompare(b.id));
+  const expected = [...products].sort((a, b) => a.sale_price - b.sale_price || a.id.localeCompare(b.id));
   assert.deepEqual([...first, ...second].map((product) => product.id), expected.slice(0, 50).map((product) => product.id));
+  assert.equal(first[0].salePercent, 50);
+  assert.equal(first[0].price, products.find((product) => product.id === first[0].id).price);
 });
 
 test("stock filter applies before pagination and returns the filtered count", async () => {

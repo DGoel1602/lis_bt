@@ -6,7 +6,7 @@ import { createClient } from "@/utils/supabase/server";
 import { productSchema } from "./product-schema";
 
 export async function addProduct(
-  product: Omit<dataProductType, "id" | "createdAt">
+  product: Omit<dataProductType, "id" | "createdAt" | "salePercent"> & { salePercent?: number }
 ): Promise<{ success: boolean; id?: string; error?: string }> {
   const parsed = productSchema.safeParse(product);
   if (!parsed.success) {
@@ -38,6 +38,7 @@ export async function addProduct(
       price: values.price,
       custom_price: values.customPrice,
       unstitch_price: values.unstitchPrice,
+      sale_percent: values.salePercent ?? 0,
       dispatch: values.dispatch,
       sizes: values.sizes,
       in_stock: values.inStock,

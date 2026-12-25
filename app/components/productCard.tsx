@@ -78,7 +78,7 @@ export default function ProductCard(props: propsType) {
         <div className="flex justify-between mt-2">
           <div className="flex flex-col">
             <p className="text-sm text-slate-600">{props.product.title}</p>
-            <Currency price={props.product.price}></Currency>
+            <Currency price={props.product.price} salePercent={props.product.salePercent}></Currency>
           </div>
         </div>
       </Link>

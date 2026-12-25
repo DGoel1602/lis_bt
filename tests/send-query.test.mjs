@@ -24,7 +24,7 @@ const product = {
   id: "product-1", title: "Silk saree", type: "Sarees", sizes: ["M", "Customized"],
   dispatch: "Ready to be shipped!", in_stock: true, media: ["https://example.test/saree.jpg"],
   description: "A silk saree", price: 50, custom_price: 60, unstitch_price: 40,
-  created_at: "2026-12-01T00:00:00Z",
+  created_at: "2026-12-01T00:00:00Z", sale_percent: 30,
 };
 const input = {
   requestId: "22222222-2222-4222-8222-222222222222",
@@ -111,6 +111,7 @@ test("server validation rejects forged fields and malformed wishlist inputs", as
     { ...input, cartItems: [{ ...input.cartItems[0], quantity: -1 }] },
     { ...input, cartItems: [{ ...input.cartItems[0], quantity: 1.5 }] },
     { ...input, cartItems: [{ ...input.cartItems[0], product: { price: 0.01 } }] },
+    { ...input, cartItems: [{ ...input.cartItems[0], salePercent: 50 }] },
     { ...input, currencyCode: "XYZ" },
     { ...input, requestId: "" },
   ]) {
@@ -153,8 +154,15 @@ test("email recipients, product prices, and rates come from trusted server sourc
     assert.equal(mail.payload.react.props.customerName, user.user_metadata.full_name);
     assert.equal(mail.payload.react.props.exchangeRate, 1.5);
     assert.equal(mail.payload.react.props.cartItems[0].product.price, product.price);
+    assert.equal(mail.payload.react.props.cartItems[0].product.salePercent, product.sale_percent);
     assert.equal(mail.payload.react.props.cartItems[0].quantity, 2);
   }
+});
+
+test("inquiries use no sale for older products without a saved discount", async () => {
+  const action = actionWith({ products: [{ ...product, sale_percent: undefined }] });
+  assert.equal((await action.sendQuery(input)).success, true);
+  assert.ok(action.sent.every((mail) => mail.payload.react.props.cartItems[0].product.salePercent === 0));
 });
 
 test("internal email failure sends no customer confirmation and retries keep the reference/key", async () => {

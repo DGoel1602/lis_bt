@@ -11,6 +11,7 @@ export const productSchema = z.object({
   price: z.number().finite().min(1, "Price must be at least 1"),
   customPrice: z.number().finite().min(1, "Customized price must be at least 1"),
   unstitchPrice: z.number().finite().min(1, "Unstitched price must be at least 1"),
+  salePercent: z.number().refine((value) => [0, 10, 20, 30, 40, 50].includes(value), "Choose a valid sale percentage").optional(),
 }).strict();
 
 export const productUpdateSchema = productSchema.partial().extend({

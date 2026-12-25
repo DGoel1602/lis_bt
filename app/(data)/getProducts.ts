@@ -18,6 +18,7 @@ export type dataProductType = {
   price: number;
   customPrice: number;
   unstitchPrice: number;
+  salePercent: number;
   createdAt: string;
 };
 
@@ -36,7 +37,7 @@ export default async function getProducts(
     res = res.eq("in_stock", true);
   }
   res = sort === "p0" || sort === "p1"
-    ? res.order("price", { ascending: sort === "p0" })
+    ? res.order("sale_price", { ascending: sort === "p0" })
     : res.order("created_at", { ascending: sort === "d1" });
   res = res.order("id", { ascending: true });
   if (search){
@@ -59,6 +60,7 @@ export default async function getProducts(
           price: product.price,
           customPrice: product.custom_price,
           unstitchPrice: product.unstitch_price,
+          salePercent: product.sale_percent ?? 0,
           dispatch: getDispatchText(product.dispatch),
           sizes: product.sizes,
           inStock: product.in_stock,

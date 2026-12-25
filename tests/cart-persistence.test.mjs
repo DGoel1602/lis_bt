@@ -11,13 +11,13 @@ const saved = { productId: "saved", size: "M", quantity: 1 };
 const guest = { productId: "guest", size: "M", quantity: 1 };
 const flush = () => new Promise(setImmediate);
 
-function mount({ guestItems = [], profileError = false, productsError = false, saveError = false, storageWriteError = false, storage = new Map(), save } = {}) {
+function mount({ guestItems = [], profileError = false, productsError = false, saveError = false, storageWriteError = false, storage = new Map(), save, salePercent } = {}) {
   if (guestItems.length) storage.set("local_cart", JSON.stringify(guestItems));
   const effects = [], writes = [], messages = [], states = [];
   let api;
   const db = { from(table) {
     if (table === "products") return { select: () => ({ in: async (_column, ids) => ({
-      data: productsError ? null : ids.map(id => ({ id, title: id, media: [], sizes: ["M"], price: 10, dispatch: "Ready to be shipped!" })),
+      data: productsError ? null : ids.map(id => ({ id, title: id, media: [], sizes: ["M"], price: 10, dispatch: "Ready to be shipped!", sale_percent: salePercent })),
       error: productsError ? new Error("Product read failed") : null,
     }) }) };
     return {
@@ -77,6 +77,15 @@ test("loading an existing wishlist is read-only", async () => {
   await flush();
   assert.equal(app.states[0].length, 1);
   assert.equal(app.writes.length, 0);
+});
+
+test("wishlist loading uses current product sales and defaults older products to None", async () => {
+  for (const salePercent of [undefined, 0, 30]) {
+    const app = mount({ salePercent });
+    await flush();
+    assert.equal(app.states[0][0].product.salePercent, salePercent ?? 0);
+    assert.equal(app.writes.length, 0);
+  }
 });
 
 test("guest merging clears guest storage only after a successful save", async () => {

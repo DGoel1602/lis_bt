@@ -25,6 +25,7 @@ export default async function getProductById(id: string) {
       price: data.price,
       customPrice: data.custom_price,
       unstitchPrice: data.unstitch_price,
+      salePercent: data.sale_percent ?? 0,
       dispatch: getDispatchText(data.dispatch),
       sizes: data.sizes,
       inStock: data.in_stock,

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Html, Head, Body, Container, Section, Text, Hr, Img, Column, Row } from '@react-email/components';
 import { Tailwind } from '@react-email/tailwind';
 import { dataProductType as Product } from "@/app/(data)/getProducts";
+import { getSalePrice } from "@/lib/product-price";
 
 interface CartItem {
   product: Product;
@@ -42,17 +43,17 @@ const QueryCustomerTemplate: React.FC<QueryCustomerTemplateProps> = ({
   currencyCode = "USD",
   exchangeRate = 1,
 }) => {
-  const formatCurrency = (size: string, product: Product) => {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: currencyCode,
-      }).format(sizeToPrice(size, product) * exchangeRate);
-    };
+  const formatCurrency = (price: number) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currencyCode,
+    }).format(price * exchangeRate);
+  };
 
   return (
     <Html>
-      <Head />
       <Tailwind>
+        <Head />
         <Body className="bg-gray-100 font-sans">
           <Container className="bg-white p-8 rounded-lg shadow-md my-10 mx-auto max-w-2xl">
             <Section className="text-center mb-6">
@@ -107,7 +108,10 @@ const QueryCustomerTemplate: React.FC<QueryCustomerTemplateProps> = ({
                       <Column className="w-3/4">
                         <Text className="text-base font-medium text-gray-800 mb-1">{item.product.title}</Text>
                         <Text className="text-sm text-gray-600 mb-1">
-                          Price: {formatCurrency(item.size, item.product)}
+                          Price: {item.product.salePercent > 0 && (
+                            <><s>{formatCurrency(sizeToPrice(item.size, item.product))}</s>{" "}</>
+                          )}
+                          {formatCurrency(getSalePrice(sizeToPrice(item.size, item.product), item.product.salePercent))}
                         </Text>
                         <Text className="text-sm text-gray-600 mb-1">Quantity: {item.quantity}</Text>
                         <Text className="text-sm text-gray-600">Size: {item.size}</Text>

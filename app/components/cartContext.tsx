@@ -158,6 +158,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
             price: product.price,
             customPrice: product.custom_price,
             unstitchPrice: product.unstitch_price,
+            salePercent: product.sale_percent ?? 0,
             dispatch: getDispatchText(product.dispatch),
             sizes: product.sizes,
             inStock: product.in_stock,

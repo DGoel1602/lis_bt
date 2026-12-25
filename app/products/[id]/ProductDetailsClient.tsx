@@ -39,8 +39,10 @@ interface ProductDetailsClientProps {
 
 export default function ProductDetailsClient({ product: initialProduct }: ProductDetailsClientProps) {
   const [product, setProduct] = useState<dataProductType>(initialProduct);
-  const [price, setPrice] = useState(0);
   const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
+  const price = selectedSize?.toLowerCase() === "unstitched"
+    ? product.unstitchPrice
+    : selectedSize?.toLowerCase() === "customized" ? product.customPrice : product.price;
   const [isMobile, setIsMobile] = useState<boolean | undefined>(undefined);
   const [inStockStatus, setInStockStatus] = useState(product.inStock);
   const [updateMessage, setUpdateMessage] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -85,13 +87,6 @@ export default function ProductDetailsClient({ product: initialProduct }: Produc
       const initialSize = product.sizes[0];
       setSelectedSize(initialSize);
       form.setValue("size", initialSize);
-      if (initialSize.toLowerCase() === "unstitched") {
-        setPrice(product.unstitchPrice);
-      } else if (initialSize.toLowerCase() === "customized") {
-        setPrice(product.customPrice);
-      } else {
-        setPrice(product.price);
-      }
     }
   }, [product]);
 
@@ -99,15 +94,6 @@ export default function ProductDetailsClient({ product: initialProduct }: Produc
     if (!size) return;
     setSelectedSize(size);
     form.setValue("size", size);
-    if (product) {
-      if (size.toLowerCase() === "unstitched") {
-        setPrice(product.unstitchPrice);
-      } else if (size.toLowerCase() === "customized") {
-        setPrice(product.customPrice);
-      } else {
-        setPrice(product.price);
-      }
-    }
   };
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
@@ -131,7 +117,7 @@ export default function ProductDetailsClient({ product: initialProduct }: Produc
             </Button>
           )}
           <div className="flex flex-wrap items-center gap-y-3 mb-4 lg:mb-6">
-            <Currency price={price}></Currency>
+            <Currency price={price} salePercent={product.salePercent}></Currency>
             {inStockStatus ? (
               <span className="text-green-500 ml-4 whitespace-nowrap">
                 {product.dispatch === "Ready to be shipped!" ? "In Stock" : "Preorder"}

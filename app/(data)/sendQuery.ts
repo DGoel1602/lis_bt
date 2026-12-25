@@ -92,6 +92,7 @@ export async function sendQuery(input: SendQueryProps): Promise<SendQueryResult>
           price: product.price,
           customPrice: product.custom_price,
           unstitchPrice: product.unstitch_price,
+          salePercent: product.sale_percent ?? 0,
           createdAt: product.created_at ?? "",
         },
       });

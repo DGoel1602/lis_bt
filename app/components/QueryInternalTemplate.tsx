@@ -13,6 +13,7 @@ import {
 } from "@react-email/components";
 import { Tailwind } from "@react-email/tailwind";
 import { dataProductType as Product } from "@/app/(data)/getProducts";
+import { getSalePrice } from "@/lib/product-price";
 
 interface CartItem {
   product: Product;
@@ -53,17 +54,17 @@ const QueryInternalTemplate: React.FC<QueryInternalTemplateProps> = ({
   currencyCode = "USD",
   exchangeRate = 1,
 }) => {
-  const formatCurrency = (size: string, product: Product) => {
+  const formatCurrency = (price: number) => {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: currencyCode,
-    }).format(sizeToPrice(size, product) * exchangeRate);
+    }).format(price * exchangeRate);
   };
 
   return (
     <Html>
-      <Head />
       <Tailwind>
+        <Head />
         <Body className="bg-gray-100 font-sans">
           <Container className="bg-white p-8 rounded-lg shadow-md my-10 mx-auto max-w-2xl">
             <Section className="text-center mb-6">
@@ -135,10 +136,10 @@ const QueryInternalTemplate: React.FC<QueryInternalTemplateProps> = ({
                           {item.product.title}
                         </Text>
                         <Text className="text-sm text-gray-600 mb-1">
-                          Price:{" "}
-                          {formatCurrency(
-                            item.size, item.product
+                          Price: {item.product.salePercent > 0 && (
+                            <><s>{formatCurrency(sizeToPrice(item.size, item.product))}</s>{" "}</>
                           )}
+                          {formatCurrency(getSalePrice(sizeToPrice(item.size, item.product), item.product.salePercent))}
                         </Text>
                         <Text className="text-sm text-gray-600 mb-1">
                           Quantity: {item.quantity}

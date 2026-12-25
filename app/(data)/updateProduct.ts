@@ -39,6 +39,7 @@ export async function updateProduct(
       price: values.price,
       custom_price: values.customPrice,
       unstitch_price: values.unstitchPrice,
+      sale_percent: values.salePercent,
       dispatch: values.dispatch,
       sizes: values.sizes,
       in_stock: values.inStock,

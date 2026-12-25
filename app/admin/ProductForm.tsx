@@ -36,6 +36,7 @@ import { addProduct } from "../(data)/addProduct";
 import { updateProduct } from "../(data)/updateProduct";
 import type { dataProductType } from "../(data)/getProducts";
 import { productSchema } from "../(data)/product-schema";
+import { getSalePrice } from "@/lib/product-price";
 import {
   Select,
   SelectContent,
@@ -142,10 +143,12 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
       price: product?.price ?? 0,
       customPrice: product?.customPrice ?? 0,
       unstitchPrice: product?.unstitchPrice ?? 0,
+      salePercent: product?.salePercent ?? 0,
     },
   });
   const { isSubmitting } = form.formState;
   const price = useWatch({ control: form.control, name: "price" });
+  const salePercent = useWatch({ control: form.control, name: "salePercent" }) ?? 0;
   const selectedSizes = useWatch({ control: form.control, name: "sizes" });
 
   useEffect(() => {
@@ -350,7 +353,6 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Sizes</FormLabel>
-                      <p className="text-sm text-slate-600">Select all that apply.</p>
                       <FormControl>
                         <ToggleGroup
                           ref={field.ref}
@@ -421,10 +423,36 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
               </section>
 
               <section aria-labelledby="product-pricing-heading" className="space-y-5 border-t border-slate-200 pt-6">
-                <div className="space-y-1">
-                  <h2 id="product-pricing-heading" className="text-lg font-semibold">Pricing</h2>
-                  <p className="text-sm text-slate-600">Prices are in USD.</p>
-                </div>
+                <h2 id="product-pricing-heading" className="text-lg font-semibold">Pricing (USD)</h2>
+                <FormField
+                  control={form.control}
+                  name="salePercent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Sale</FormLabel>
+                      <FormControl>
+                        <RadioGroup
+                          ref={field.ref}
+                          value={String(field.value ?? 0)}
+                          onValueChange={(value) => field.onChange(Number(value))}
+                          onBlur={field.onBlur}
+                          aria-label="Sale"
+                          className="grid grid-cols-3 gap-x-4 gap-y-0 sm:flex sm:flex-wrap sm:gap-x-6"
+                        >
+                          {[0, 10, 20, 30, 40, 50].map((percent) => (
+                            <div key={percent} className="flex min-h-11 items-center gap-2">
+                              <RadioGroupItem value={String(percent)} id={`sale-${percent}`} />
+                              <Label htmlFor={`sale-${percent}`} className="flex min-h-11 flex-1 items-center">
+                                {percent ? `${percent}%` : "None"}
+                              </Label>
+                            </div>
+                          ))}
+                        </RadioGroup>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <div className="grid gap-5 sm:grid-cols-3">
                   {([
                     { name: "price", label: "Standard price" },
@@ -450,6 +478,11 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
                               onChange={(event) => field.onChange(event.target.valueAsNumber)}
                             />
                           </FormControl>
+                          {salePercent > 0 && Number.isFinite(field.value) && field.value >= 1 && (
+                            <p className="text-sm text-slate-600">
+                              Sale price: ${getSalePrice(field.value, salePercent).toFixed(2)}
+                            </p>
+                          )}
                           <FormMessage />
                         </FormItem>
                       )}
@@ -466,9 +499,6 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
                     Add images or videos
                   </Button>
                 </div>
-                <p id="product-media-help" className="text-sm text-slate-600">
-                  Put the cover image first. Drag the handle or use Previous and Next to reorder.
-                </p>
                 <Input
                   ref={mediaInput}
                   id="product-media"
@@ -477,7 +507,6 @@ export default function ProductForm({ product }: { product?: dataProductType }) 
                   accept="image/*,video/*"
                   multiple
                   aria-label="Add images or videos"
-                  aria-describedby="product-media-help"
                   className="sr-only"
                   tabIndex={-1}
                   onChange={handleFileChange}

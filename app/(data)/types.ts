@@ -19,6 +19,8 @@ export type Database = {
           in_stock: boolean
           media: string[]
           price: number
+          sale_percent: number
+          sale_price: number
           sizes: string[]
           title: string
           type: string
@@ -33,6 +35,8 @@ export type Database = {
           in_stock: boolean
           media: string[]
           price: number
+          sale_percent?: number
+          sale_price?: never
           sizes: string[]
           title: string
           type: string
@@ -47,6 +51,8 @@ export type Database = {
           in_stock?: boolean
           media?: string[]
           price?: number
+          sale_percent?: number
+          sale_price?: never
           sizes?: string[]
           title?: string
           type?: string
